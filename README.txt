@@ -1,6 +1,20 @@
-MisFrame v0.2 - Gameplay prototype
-1. Back up the working v0.1 GitHub files.
-2. In the SAME Supabase project, open SQL Editor > New query. Paste all of upgrade-v02.sql and Run. Do not rerun the old setup.sql.
-3. Replace index.html on GitHub. Keep your working config.js (a copy is included).
-4. Wait for Pages to deploy. Open fresh tabs and create a new room. Two players ready up; host chooses a mystery scene. Draw, optionally record, submit, then host presses Premiere. Open theater before starting, or use the theater link from the lobby. Press Play movie on the theater device to allow audio.
-This is a prototype: three preset prompt rotations, sequential animated slideshow, optional audio, no custom workshop yet. Room codes grant access to public room state and revealed media; use trusted friends only. No automatic media cleanup yet. Existing server nickname limits remain unchanged. Browser microphone support varies. SQL and live multiplayer have not been tested here.
+MISFRAME v0.3 — THE CREATIVE UPDATE (alpha)
+
+INSTALL (existing v0.2 project)
+1. Keep a copy of your working v0.2 files.
+2. In the SAME Supabase project's SQL Editor, create a new query, paste the ENTIRE upgrade-v03.sql file, then Run. It is a transaction; an error should roll it back. Do not reset the database or run the old setup again.
+3. In the existing GitHub Pages repository, replace index.html and upload style.css, engine.js, app.js, workshop.js. Keep config.js already in the repository (the included config.js is also copied unchanged from the v0.2 package). SQL and README do not need to be on GitHub.
+4. Once the deployment finishes, refresh the website, check v0.3, and host a NEW room. Don't resume an old v0.2 room.
+
+QUICK TEST
+* Start Scene Workshop from the home page. Add characters and name/context/drawing prompts. Add independent voice roles with their own contexts and playback times. Drag the optional character ranking by the grip; arrow buttons are a fallback. Drag a character on the stage, resize with handles, rotate with its circle. Scrub to another time and move the object to create a keyframe. Save your scene locally; it appears in the host's scene list. Preview uses placeholders. Export/import JSON to share or back up templates.
+* Host a room, select a scene, set voice priority and premiere mode, and ready up. Solo mode is available for testing. Multiple players are recommended. A character can have up to 8 independent drawings; voice roles have a separate recording. Canvas checkerboard is transparency, not part of the exported picture. Copy previous and onion skin help with expressions.
+* Shared theater: use the theater link on a second device; the host controls the premiere on the controller, and the theater page plays it. Tap Enable movie sound on the theater before the premiere. Synchronized mode plays the same server-timed sequence on each player device.
+* All assignments submitted -> short loading buffer -> automatic countdown -> original -> alternate cast remixes. At the end the host can choose alternate drawings or voices independently and replay a custom remix. If a different character has fewer expressions, the first drawing is the fallback. Replay all uses the original automatic lineup.
+* With 3 characters and 2 voices: five players get one role each. Three players get one character and one voice each, with the extra voice appearing in an automatic remix. More players than roles get alternate versions, ordered by ranked character significance and the host's voice priority.
+
+CURRENT LIMITS / TEST STATUS
+* Prototype caps: 8 players per room, 12 roles per scene, 8 drawing frames per character, 100 keyframes per character, 2–60 second scene duration, 8-second recordings. Nicknames allow 512 characters. Custom scenes are saved in local browser storage; export backups. Unsubmitted drawing drafts are in memory and can be lost on refresh.
+* Backgrounds currently use a solid color. The scene engine has position, width/height, rotation, opacity, expression swaps and basic tweens. Camera tracks, imported background/prop assets, drawing layers, and video export are not yet included.
+* A server timestamp synchronizes playback; slow asset downloads or blocked audio can still affect playback. No per-device preload acknowledgement yet. Mobile Safari/Android recording formats and actual multi-device audio sync still need a playtest. A disconnected player can block the countdown; the host can cancel and return to lobby.
+* JS syntax and pure animation/remix checks passed. Local browser checks exercised the workshop, saving, ranking, keyframes, brush, transparency, fill, undo and frame duplication using a mocked backend. The full automatic premiere browser test did not complete. The SQL has not been run against PostgreSQL/Supabase in this environment. Treat the update as a test build and keep v0.2 as a fallback. No public launch/security audit: a room code grants viewing access after reveal, old RPCs remain, and rate limiting, cleanup and stronger authorization are not implemented. Test with trusted friends only.
