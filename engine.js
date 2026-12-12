@@ -4,6 +4,7 @@ const roleColors=['#ad8ce5','#df8199','#78bda6','#8baedf','#e1b466','#a4a0b8','#
 function basePose(x=480,y=300,w=270,h=203){return {t:0,x,y,w,h,r:0,o:100,f:0,e:'linear'}}
 function charRole(name,context,frames,x=480){return {id:uid(),kind:'character',name,context,frames,keys:[basePose(x)]}}
 function voiceRole(name,context,start=0){return {id:uid(),kind:'voice',name,context,start}}
+function normalizeArt(list){if(!Array.isArray(list))return [];return list.slice(0,12).map(a=>{if(!a||typeof a.src!=='string'||!/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(a.src)||a.src.length>1000000)throw Error('Invalid or oversized artwork.');const n=(v,d,l,h)=>Number.isFinite(+v)?clamp(+v,l,h):d;return {id:String(a.id||uid()),name:String(a.name||'Artwork').slice(0,100),src:a.src,x:n(a.x,480,-1920,2880),y:n(a.y,270,-1080,1620),w:n(a.w,480,1,1920),h:n(a.h,270,1,1080),r:n(a.r,0,-3600,3600),o:n(a.o,100,0,100),front:!!a.front}})}
 function normalizeScene(s){
  if(!s||!Array.isArray(s.roles)||s.roles.length>12||s.roles.length<1)throw Error('A scene needs 1–12 roles.');
  const num=(v,d,lo,hi)=>Number.isFinite(+v)&&v!==null&&v!==''?clamp(+v,lo,hi):d;
@@ -13,7 +14,7 @@ function normalizeScene(s){
   const id=String(r.id||uid());if(!/^[A-Za-z0-9_-]{1,64}$/.test(id)||used.has(id))throw Error('Invalid or duplicate role ID.');used.add(id);
   const b={id,kind:r.kind,name:String(r.name||'').trim().slice(0,100),context:String(r.context||'').trim().slice(0,1000)};
   if(!b.name||!b.context)throw Error('Each role needs a name and context.');
-  if(r.kind==='voice')return {...b,start:num(r.start,0,0,duration)};
+  if(r.kind==='voice')return {...b,start:num(r.start,0,0,duration),owner:typeof r.owner==='string'&&s.roles.some(c=>c.kind==='character'&&c.id===r.owner)?r.owner:null};
   if(!Array.isArray(r.frames)||r.frames.length<1||r.frames.length>8)throw Error(`${b.name}: use 1–8 drawing prompts.`);
   const frames=r.frames.map(f=>String(f??'').trim().slice(0,500));if(frames.some(f=>!f))throw Error(`${b.name}: drawing prompts cannot be empty.`);
   if(Array.isArray(r.keys)&&r.keys.length>100)throw Error(`${b.name}: maximum 100 keyframes.`);
@@ -23,13 +24,15 @@ function normalizeScene(s){
  });if(!roles.some(r=>r.kind==='character'))throw Error('Add at least one character.');
  const chars=roles.filter(r=>r.kind==='character').map(r=>r.id);let priority=[];
  if(Array.isArray(s.priority)&&s.priority.length){priority=[...new Set(s.priority.filter(id=>chars.includes(id))),...chars.filter(id=>!s.priority.includes(id))]}
- return {version:3,id:String(s.id||uid()).slice(0,100),title:String(s.title||'Untitled scene').trim().slice(0,100)||'Untitled scene',duration,background:/^#[0-9a-f]{6}$/i.test(s.background)?s.background:'#e5deef',roles,priority};
+ return {version:3,id:String(s.id||uid()).slice(0,100),title:String(s.title||'Untitled scene').trim().slice(0,100)||'Untitled scene',duration,background:/^#[0-9a-f]{6}$/i.test(s.background)?s.background:'#e5deef',roles,priority,art:normalizeArt(s.art)};
 }
 function ease(t,e){if(e==='hold')return 0;if(e==='in')return t*t;if(e==='out')return 1-(1-t)**2;if(e==='ease')return t*t*(3-2*t);if(e==='bounce'){const n=7.5625,d=2.75;if(t<1/d)return n*t*t;if(t<2/d){t-=1.5/d;return n*t*t+.75}if(t<2.5/d){t-=2.25/d;return n*t*t+.9375}t-=2.625/d;return n*t*t+.984375}return t}
 function poseAt(role,t){const ks=role.keys?.length?role.keys:[basePose()];let a=ks[0],b=null;for(const k of ks){if(k.t<=t+1e-8)a=k;else{b=k;break}}if(!b||b.t<=a.t)return {...a};const z=ease(clamp((t-a.t)/(b.t-a.t),0,1),a.e);let p={...a};for(const k of ['x','y','w','h','r','o'])p[k]=a[k]+(b[k]-a[k])*z;return p}
 function placeholder(ctx,role,p,color,selected=false){ctx.save();ctx.fillStyle=color;ctx.strokeStyle='#322b46';ctx.lineWidth=3;const w=p.w,h=p.h;ctx.beginPath();ctx.roundRect(-w/2,-h/2,w,h,Math.min(20,w/4,h/4));ctx.fill();ctx.stroke();ctx.fillStyle='#30283c';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`700 ${clamp(w/12,10,24)}px system-ui`;ctx.fillText(role.name,0,-h*.1,Math.max(8,w-10));ctx.font=`${clamp(w/17,8,16)}px system-ui`;ctx.fillText(role.frames?.[p.f]||'Expression',0,h*.14,Math.max(8,w-10));ctx.restore()}
 function stageRender(canvas,scene,t,cast,images,selection=null,editor=false){const ctx=canvas.getContext('2d');ctx.clearRect(0,0,960,540);ctx.fillStyle=scene.background||'#e5deef';ctx.fillRect(0,0,960,540);if(editor){ctx.strokeStyle='#25223a18';ctx.lineWidth=1;ctx.beginPath();for(let x=0;x<960;x+=40){ctx.moveTo(x,0);ctx.lineTo(x,540)}for(let y=0;y<540;y+=40){ctx.moveTo(0,y);ctx.lineTo(960,y)}ctx.stroke()}
+ if(typeof paintArt==='function')paintArt(ctx,scene,t,false);
  scene.roles.filter(r=>r.kind==='character').forEach((r,i)=>{const p=poseAt(r,t),asset=cast?.[r.id];ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r*Math.PI/180);ctx.globalAlpha=clamp(p.o/100,0,1);const frames=asset?.asset?.frames||[],src=frames[p.f]||frames[0],img=src&&images?.get(src);if(img?.complete&&img.naturalWidth)ctx.drawImage(img,-p.w/2,-p.h/2,p.w,p.h);else placeholder(ctx,r,p,roleColors[i%roleColors.length]);ctx.restore();if(editor&&r.id===selection){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.r*Math.PI/180);ctx.strokeStyle='#6742c0';ctx.fillStyle='#fff';ctx.lineWidth=3;ctx.setLineDash([7,4]);ctx.strokeRect(-p.w/2,-p.h/2,p.w,p.h);ctx.setLineDash([]);for(const [x,y] of handles(p)){ctx.fillRect(x-6,y-6,12,12);ctx.strokeRect(x-6,y-6,12,12)}ctx.beginPath();ctx.moveTo(0,-p.h/2);ctx.lineTo(0,-p.h/2-28);ctx.stroke();ctx.beginPath();ctx.arc(0,-p.h/2-28,8,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore()}});
+ if(typeof paintArt==='function')paintArt(ctx,scene,t,true);
 }
 function handles(p){return [[-p.w/2,-p.h/2],[0,-p.h/2],[p.w/2,-p.h/2],[-p.w/2,0],[p.w/2,0],[-p.w/2,p.h/2],[0,p.h/2],[p.w/2,p.h/2]]}
 function makeCuts(scene,tasks,selection){const original={};for(const a of tasks)if(a.variant===0)original[a.role]=a;if(selection!==null&&selection!==undefined){const custom={...original};for(const [id,assetId] of Object.entries(selection)){const a=tasks.find(x=>x.id===assetId);if(a)custom[id]=a}return [{label:Object.keys(selection).length?'CUSTOM REMIX':'ORIGINAL',cast:custom}]}
